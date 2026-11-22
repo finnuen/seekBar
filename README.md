@@ -1,3 +1,9 @@
+Direct download latest
+
+CRX            :  https://github.com/finnuen/seekBar/releases/latest/download/seekBar.crx
+
+load unpacked  :  https://github.com/finnuen/seekBar/releases/latest/download/seekBar.zip
+
 # seekBar
 
 Keyboard video controls and a progress line, on every website — a Chromium extension.
