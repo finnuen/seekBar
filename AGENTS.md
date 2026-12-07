@@ -28,8 +28,7 @@ seekBar works on **every website**, not a fixed list, and is built to reach vide
 | `extension/popup.js` | Speed slider/reset, color picker, site lists |
 | `extension/icons/` | 16, 32, 48, 128 px PNGs, drawn by `tools/make-icon.ps1` |
 | `tools/make-icon.ps1` | Builds the icons from geometry (wifiForce tile: blue gradient, white mark) |
-| `tools/make-key.js` | Creates `key.pem` on first build |
-| `tools/build.ps1` | Builds `build/seekBar_v<version>.zip` and `.crx` |
+| `tools/build.ps1` | Builds `build/seekBar_v<version>.zip` |
 | `docs/` | Screenshots the README references by relative path, never by a `user-attachments` URL |
 | `README.md`, `RELEASE_NOTES.md` | User-facing docs |
 
@@ -179,20 +178,19 @@ There is no committed automated test. A throwaway smoke test can load the unpack
    ```powershell
    powershell -ExecutionPolicy Bypass -File tools\build.ps1
    ```
-   This writes `build/seekBar_v1.1.zip` and `build/seekBar_v1.1.crx`.
-5. Attach them to the release under the unversioned names:
+   This writes `build/seekBar_v<version>.zip`.
+5. Attach it to the release under the unversioned name:
    ```
    seekBar.zip
-   seekBar.crx
    ```
    The zip root is the folder `seekBar`, so unzipping gives a folder to point *Load unpacked* at. The build writes entry names with forward slashes; verify after any change to the build script.
-6. Title the release `seekBar v1.1` (lowercase `v`, space), body = that version's release notes section.
+6. Title the release `seekBar v<version>` (lowercase `v`, space), body = that version's release notes section.
 
-### The signing key
+### The zip is the only download
 
-- `key.pem` fixes the extension ID. A different key produces a different extension, so installed copies would not update.
-- It is gitignored and created by the first build. Keep a backup outside the repository; git cannot give it back.
-- Browsers often refuse `.crx` files that are not from a web store, so *Load unpacked* stays the primary documented install path.
+The release attaches `seekBar.zip` and nothing else. There is no signed `.crx`, and do not add one back: Chrome and Edge on Windows refuse `.crx` files that did not come from the Web Store, so it was a download almost nobody could use, and it required a signing key that had to be kept for ever.
+
+`key.pem` is still on this machine and stays there. It is the record of the extension ID the old `.crx` builds had — nothing reads it now, and the build no longer creates it. Do not commit it.
 
 ## Known limitations
 

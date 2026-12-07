@@ -3,24 +3,19 @@
 #
 #  Produces, in build/:
 #    seekBar_v<version>.zip   the extension folder, zipped for Load unpacked
-#    seekBar_v<version>.crx   the same files, signed with key.pem
 #
 #  The zip's root is a folder named seekBar, so unzipping it leaves something
 #  to point Load unpacked at instead of loose files. Entry names use forward
 #  slashes; CreateFromDirectory would write backslashes on Windows.
 #
-#  The signing key is created on first build and then reused. It fixes the
-#  extension ID: keep key.pem out of the repository and back it up elsewhere.
-#
 #  Usage:
 #    powershell -ExecutionPolicy Bypass -File tools\build.ps1
-#    powershell -ExecutionPolicy Bypass -File tools\build.ps1 -SkipIcons -SkipCrx
+#    powershell -ExecutionPolicy Bypass -File tools\build.ps1 -SkipIcons
 # =============================================================================
 
 [CmdletBinding()]
 param(
-    [switch] $SkipIcons,
-    [switch] $SkipCrx
+    [switch] $SkipIcons
 )
 
 Set-StrictMode -Version Latest
@@ -30,7 +25,6 @@ $scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 $projectRoot     = Split-Path -Parent $scriptDirectory
 $extensionDir    = Join-Path $projectRoot 'extension'
 $buildDir        = Join-Path $projectRoot 'build'
-$keyPath         = Join-Path $projectRoot 'key.pem'
 
 function Remove-ToRecycleBin {
     param([string] $Path)
@@ -50,7 +44,6 @@ if (-not $SkipIcons) {
 
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 $zipPath = Join-Path $buildDir "seekBar_v$version.zip"
-$crxPath = Join-Path $buildDir "seekBar_v$version.crx"
 
 # --- the zip -----------------------------------------------------------------
 Add-Type -AssemblyName System.IO.Compression
@@ -90,25 +83,6 @@ if ($names.Count -ne $sourceCount) {
     throw "zip holds $($names.Count) files, extension has $sourceCount"
 }
 
-# --- the crx -----------------------------------------------------------------
-if (-not $SkipCrx) {
-    if (-not (Test-Path -LiteralPath $keyPath)) {
-        & node (Join-Path $scriptDirectory 'make-key.js') $keyPath
-    }
-    $crx3 = Get-Command 'crx3.cmd' -ErrorAction SilentlyContinue
-    if (-not $crx3) {
-        Write-Warning 'crx3 is not installed (npm install -g crx3); skipping the .crx'
-    } else {
-        Remove-ToRecycleBin $crxPath
-        & $crx3.Source -p $keyPath -o $crxPath $extensionDir
-        if (-not (Test-Path -LiteralPath $crxPath)) { throw 'crx3 did not write the .crx' }
-    }
-}
-
 # --- report ------------------------------------------------------------------
 $zipSize = (Get-Item -LiteralPath $zipPath).Length
 Write-Host ("Zip  {0}  ({1:N0} bytes, {2} files)" -f $zipPath, $zipSize, $names.Count)
-if (Test-Path -LiteralPath $crxPath) {
-    $crxSize = (Get-Item -LiteralPath $crxPath).Length
-    Write-Host ("Crx  {0}  ({1:N0} bytes)" -f $crxPath, $crxSize)
-}

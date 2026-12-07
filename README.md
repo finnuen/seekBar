@@ -1,7 +1,5 @@
 Direct download latest
 
-CRX            :  https://github.com/finnuen/seekBar/releases/latest/download/seekBar.crx
-
 load unpacked  :  https://github.com/finnuen/seekBar/releases/latest/download/seekBar.zip
 
 # seekBar
@@ -35,8 +33,6 @@ Volume and mute are the one part that works by setting the video element's own `
 1. Download and unzip `seekBar.zip`.
 2. Open `chrome://extensions` (or `edge://extensions`, `opera://extensions`).
 3. Enable *Developer mode*, click *Load unpacked*, and pick the unzipped `seekBar` folder.
-
-`.crx` files are signed packages for browsers or setups that allow them. Chrome on Windows refuses drag-installed `.crx` files that did not come from the Web Store, so the zip above is the reliable path.
 
 ## Usage
 
@@ -106,8 +102,7 @@ extension/
   icons/           Extension icons (16, 32, 48, 128)
 tools/
   make-icon.ps1    Draws the icons from geometry
-  make-key.js      Creates key.pem for the .crx on first build
-  build.ps1        Builds the zip and the signed .crx into build/
+  build.ps1        Builds the zip into build/
 ```
 
 ## Building
@@ -119,11 +114,10 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 Output, in `build/`:
 
 ```
-seekBar_v1.1.zip   Load unpacked / release download
-seekBar_v1.1.crx   signed package
+seekBar_v<version>.zip   Load unpacked / release download
 ```
 
-The build keeps the version in the file name; the release attaches the same files as `seekBar.zip` and `seekBar.crx`. `key.pem` is created on the first build and reused afterwards: it fixes the extension ID, so keep it out of the repository and back it up. `-SkipIcons` and `-SkipCrx` are available when only part of the build is needed.
+The build keeps the version in the file name; the release attaches the same file as `seekBar.zip`. `-SkipIcons` skips redrawing the icons when they have not changed.
 
 ## Known limitations
 
