@@ -191,9 +191,18 @@
   const strikes = new WeakMap();
   let lastInput = 0;
 
+  // A modifier pressed on its own is not input. Shift, Ctrl and the like do
+  // nothing by themselves, and counting them as "the user just did something"
+  // released a video we had paused: the site's resume was treated as the user's
+  // choice, so a paused clip started playing again a moment later.
+  const MODIFIER_ONLY = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock|NumLock|ScrollLock|Fn)$/;
+
   // Registered before the key handler below, which resets it for keys we handle.
   for (const t of ['keydown', 'pointerdown', 'touchstart']) {
-    window.addEventListener(t, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+    window.addEventListener(t, (e) => {
+      if (t === 'keydown' && MODIFIER_ONLY.test(e.key)) return;
+      lastInput = Date.now();
+    }, { capture: true, passive: true });
   }
 
   function hold(v) {
@@ -261,17 +270,52 @@
     return gif;
   }
 
+  // The clip's frame: the browser does not expose its frame rate, so it is
+  // measured from the frame callbacks while the clip plays - the shortest gap
+  // between two presented frames is one frame - and a thirtieth of a second is
+  // used until the first few samples are in. Sampling stops after a dozen frames,
+  // so this costs nothing while watching.
+  const FRAME_FALLBACK = 1 / 30;
+
+  function watchFrames(v, entry) {
+    if (entry.frameWatched || typeof v.requestVideoFrameCallback !== 'function') return;
+    entry.frameWatched = true;
+    let last = -1;
+    const onFrame = (now, meta) => {
+      if (last >= 0) {
+        const d = meta.mediaTime - last;
+        if (d > 0.001 && d < 0.2 && (!entry.frame || d < entry.frame)) entry.frame = d;
+        entry.frameSamples += 1;
+      }
+      last = meta.mediaTime;
+      if (entry.frameSamples < 12) v.requestVideoFrameCallback(onFrame);
+    };
+    v.requestVideoFrameCallback(onFrame);
+  }
+
+  const frameStep = (entry) => (entry && entry.frame > 0 ? entry.frame : FRAME_FALLBACK);
+
   function track(video) {
     if (!(video instanceof HTMLVideoElement) || tracked.has(video)) return;
-    const entry = { line: null, trackEl: null, glideEl: null, started: false, gif: null, startedAt: 0 };
+    const entry = {
+      line: null, trackEl: null, glideEl: null, started: false, gif: null, startedAt: 0,
+      frame: 0, frameSamples: 0, frameWatched: false,
+    };
     tracked.set(video, entry);
     for (const ev of ['play', 'playing', 'pause', 'ended', 'emptied', 'seeked',
                       'loadedmetadata', 'durationchange', 'ratechange']) {
       video.addEventListener(ev, poke, true);
     }
     // A new source into the same element is a new clip: it may not even be the
-    // same kind.
-    video.addEventListener('loadstart', () => { entry.gif = null; }, true);
+    // same kind, nor the same frame rate.
+    video.addEventListener('loadstart', () => {
+      entry.gif = null;
+      entry.frame = 0;
+      entry.frameSamples = 0;
+      entry.frameWatched = false;
+      watchFrames(video, entry);
+    }, true);
+    watchFrames(video, entry);
     poke();
   }
 
@@ -607,12 +651,18 @@
   }
 
   // A plain arrow key jumps by the clip's own setting: a looping GIF is short,
-  // so 2 s is a big step, while a video gets the familiar 3 s.
+  // so 2 s is a big step, while a video gets the familiar 3 s. Shift steps a
+  // single frame instead, and Ctrl always jumps 30 s.
   function seekStep(v) {
     const entry = tracked.get(v);
     const gif = entry ? isGif(v, entry) : false;
     const n = Number(gif ? settings.seekGif : settings.seekVideo);
     return isFinite(n) && n > 0 ? n : (gif ? DEFAULTS.seekGif : DEFAULTS.seekVideo);
+  }
+
+  function seekAmount(v, e) {
+    if (e.shiftKey) return frameStep(tracked.get(v));
+    return e.ctrlKey ? SEEK_LONG : seekStep(v);
   }
 
   // --- volume --------------------------------------------------------------
@@ -672,10 +722,10 @@
         }
         return true;
       case 'ArrowLeft':
-        seek(v, -(ctrl ? SEEK_LONG : seekStep(v)));
+        seek(v, -seekAmount(v, e));
         return true;
       case 'ArrowRight':
-        seek(v, ctrl ? SEEK_LONG : seekStep(v));
+        seek(v, seekAmount(v, e));
         return true;
       case 'ArrowUp':
         if (!settings.audioControl) return false;

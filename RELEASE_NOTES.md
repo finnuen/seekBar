@@ -1,5 +1,15 @@
 # Release notes
 
+## v1.4
+
+- **Pressing `Shift` on its own no longer un-pauses a clip you paused**
+  A modifier counted as "the user just did something", so a site that resumes its own player — YouTube, Instagram — was allowed to start the clip again a moment after you paused it, and the pause button then seemed to do nothing. Modifier keys no longer count as input; a real key or click still does.
+
+## v1.3
+
+- **`Shift` + `←`/`→` steps one frame**
+  The browser does not expose a clip's frame rate, so seekBar measures it from the frames the clip presents while it plays and falls back to a thirtieth of a second until it has. Plain arrows keep their per-kind jump, and `Ctrl` + arrow is still 30 s.
+
 ## v1.2
 
 The automatic GIF handling from 1.1 is gone — it misfired on real videos — and is replaced by four settings, all on by default so nothing changes for anyone who does not open the popup.

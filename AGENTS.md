@@ -23,7 +23,7 @@ seekBar works on **every website**, not a fixed list, and is built to reach vide
 | `extension/content.js` | Isolated world. Reads settings/speed from `chrome.storage`, relays to the page world, injects the overlay stylesheet, writes speed changes back |
 | `extension/main.js` | Page world. Video discovery, overlay lines, keyboard control, volume/mute, speed carry-over, paused-stays-paused |
 | `extension/background.js` | Service worker. Injects both scripts into tabs that were already open |
-| `extension/popup.html` | Popup layout and the shortcut list |
+| `extension/popup.html` | Popup layout, the shortcut list, and the version in the header, which links to the latest release |
 | `extension/popup.css` | Popup styles (dark, blue accent) |
 | `extension/popup.js` | Speed slider/reset, color picker, site lists |
 | `extension/icons/` | 16, 32, 48, 128 px PNGs, drawn by `tools/make-icon.ps1` |
@@ -118,6 +118,7 @@ All three skip a clip whose kind is switched off: `controllable()` returns `cont
 - Toggles (Space/P, F, `M`, reset) ignore key repeat; seeking, speed and volume allow it, so holding a key ramps.
 - `0` is speed 1x; Ctrl+`0` is *not* used, so browser zoom reset keeps working.
 - Seek: a plain `←`/`→` uses `seekStep(v)` — `seekGif` (2 s) for a GIF, `seekVideo` (3 s) for a video — while `Ctrl`+arrow is always `SEEK_LONG` (30 s). Values are validated in the popup and fall back to the defaults here.
+- `Shift`+arrow steps one frame (`seekAmount()` → `frameStep()`). The browser exposes no frame rate, so `watchFrames()` samples the `requestVideoFrameCallback` media times while the clip plays, keeps the shortest gap (one frame) after at most 12 samples, and resets that measurement on `loadstart`; until a sample exists it uses `FRAME_FALLBACK` (1/30 s). Shift wins over Ctrl.
 - Speed: `RATE_STEP = 0.1`, `RATE_MIN = 0.25`, `RATE_MAX = 4`, values rounded to 2 decimals.
 - Volume: `VOLUME_STEP = 0.05`, clamped to 0–1 and rounded to 2 decimals. `volumeBy()` unmutes only when raising; lowering a muted video keeps it muted. A video muted by its site usually still carries volume 1, so the unmuting press caps the level at `UNMUTE_CAP` (0.5) before stepping, instead of jumping to full blast; a video muted with the keys keeps the level it had.
 - `settings.audioControl` (popup switch *Enable audio control*, **default off**) gates the `ArrowUp`/`ArrowDown`/`M` cases in `handle()`: while it is off they return `false`, so the key falls through to the page — `↑`/`↓` scroll and `M` does whatever the site does with it. The popup writes it with the other settings; `content.js` relays it in every push.
@@ -135,6 +136,7 @@ All three skip a clip whose kind is switched off: `controllable()` returns `cont
 
 - `pausedByUs` marks videos paused with Space/P; `onPlayAttempt` re-pauses a marked video unless real input (`keydown`, `pointerdown`, `touchstart`) happened within `INPUT_MS` (1 s), or 20 blocks have already happened.
 - `hold()` resets `lastInput`, because our own key press is not a request to play.
+- A **modifier on its own is not real input**: `MODIFIER_ONLY` (Shift, Control, Alt, AltGraph, Meta, locks) is filtered out of the `lastInput` clock. Counting it released a paused clip — press Space to pause, tap Shift, and the site's resume was treated as the user's choice, so the clip played again a second later and pause looked broken.
 - The mark is cleared by resuming with Space/P, by real input before a play, or by `loadstart`/`emptied` (new source, reused element).
 
 ## Keeping things in sync
