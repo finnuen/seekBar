@@ -16,7 +16,7 @@ Any page, any site: press a key and the video under your cursor responds, withou
 | --- | --- |
 | `Space` / `P` | Play / pause |
 | `←` / `→` | Seek back / forward — 2 s on a GIF, 3 s on a video (configurable) |
-| `Shift` + `←` / `→` | Step back / forward one frame |
+| `Shift` + `←` / `→` | Step back / forward one frame, and pause |
 | `Ctrl` + `←` / `→` | Seek back / forward 30 s |
 | `↑` / `↓` | Volume up / down (needs *Enable audio control*) |
 | `M` | Mute / unmute (needs *Enable audio control*) |

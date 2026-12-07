@@ -651,8 +651,8 @@
   }
 
   // A plain arrow key jumps by the clip's own setting: a looping GIF is short,
-  // so 2 s is a big step, while a video gets the familiar 3 s. Shift steps a
-  // single frame instead, and Ctrl always jumps 30 s.
+  // so 2 s is a big step, while a video gets the familiar 3 s. Ctrl always jumps
+  // 30 s.
   function seekStep(v) {
     const entry = tracked.get(v);
     const gif = entry ? isGif(v, entry) : false;
@@ -660,9 +660,13 @@
     return isFinite(n) && n > 0 ? n : (gif ? DEFAULTS.seekGif : DEFAULTS.seekVideo);
   }
 
-  function seekAmount(v, e) {
-    if (e.shiftKey) return frameStep(tracked.get(v));
-    return e.ctrlKey ? SEEK_LONG : seekStep(v);
+  // Shift+arrow is an inspection gesture: it moves one frame and stops the clip,
+  // so the frame you landed on is the frame you see instead of the video running
+  // on past it. The pause is ours, so a site that resumes by itself does not
+  // undo it; Space starts it again.
+  function stepFrame(v, dir) {
+    if (!v.paused) { v.pause(); hold(v); }
+    seek(v, dir * frameStep(tracked.get(v)));
   }
 
   // --- volume --------------------------------------------------------------
@@ -722,11 +726,12 @@
         }
         return true;
       case 'ArrowLeft':
-        seek(v, -seekAmount(v, e));
+      case 'ArrowRight': {
+        const dir = e.key === 'ArrowLeft' ? -1 : 1;
+        if (e.shiftKey) { stepFrame(v, dir); return true; }
+        seek(v, dir * (ctrl ? SEEK_LONG : seekStep(v)));
         return true;
-      case 'ArrowRight':
-        seek(v, seekAmount(v, e));
-        return true;
+      }
       case 'ArrowUp':
         if (!settings.audioControl) return false;
         volumeBy(v, VOLUME_STEP);

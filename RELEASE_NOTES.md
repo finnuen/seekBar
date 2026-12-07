@@ -1,5 +1,10 @@
 # Release notes
 
+## v1.5
+
+- **A frame step pauses the clip**
+  `Shift` + `←`/`→` now stops the video before moving one frame, so the frame it lands on is the frame you see instead of playback running on past it. The pause is seekBar's own, so a site that resumes by itself does not undo it, and `Space` starts the clip again.
+
 ## v1.4
 
 - **Pressing `Shift` on its own no longer un-pauses a clip you paused**
