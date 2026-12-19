@@ -3,6 +3,8 @@
 #
 #  Produces, in build/:
 #    seekBar_v<version>.zip   the extension folder, zipped for Load unpacked
+#    seekBar/                 the same files, unpacked, overwritten every build
+#                             (point Load unpacked straight at it)
 #
 #  The zip's root is a folder named seekBar, so unzipping it leaves something
 #  to point Load unpacked at instead of loose files. Entry names use forward
@@ -83,6 +85,27 @@ if ($names.Count -ne $sourceCount) {
     throw "zip holds $($names.Count) files, extension has $sourceCount"
 }
 
+# --- the unpacked copy --------------------------------------------------------
+# build/seekBar mirrors extension/ so the folder can be pointed at with Load
+# unpacked without unzipping anything. It is overwritten on every build, and a
+# file that no longer exists in extension/ is dropped - to the Recycle Bin, like
+# anything this project deletes.
+$unpackedDir = Join-Path $buildDir 'seekBar'
+New-Item -ItemType Directory -Force -Path $unpackedDir | Out-Null
+Copy-Item (Join-Path $extensionDir '*') $unpackedDir -Recurse -Force
+$unpackedRoot = (Resolve-Path -LiteralPath $unpackedDir).Path
+foreach ($file in Get-ChildItem -LiteralPath $unpackedDir -Recurse -File) {
+    $relative = $file.FullName.Substring($unpackedRoot.Length + 1)
+    if (-not (Test-Path -LiteralPath (Join-Path $extensionDir $relative))) {
+        Remove-ToRecycleBin -Path $file.FullName
+    }
+}
+$unpackedCount = (Get-ChildItem -LiteralPath $unpackedDir -Recurse -File).Count
+if ($unpackedCount -ne $sourceCount) {
+    throw "unpacked copy holds $unpackedCount files, extension has $sourceCount"
+}
+
 # --- report ------------------------------------------------------------------
 $zipSize = (Get-Item -LiteralPath $zipPath).Length
 Write-Host ("Zip  {0}  ({1:N0} bytes, {2} files)" -f $zipPath, $zipSize, $names.Count)
+Write-Host ("Dir  {0}  ({1} files, overwritten)" -f $unpackedDir, $unpackedCount)

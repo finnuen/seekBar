@@ -48,7 +48,6 @@
   const RATE_MAX = 4;
   const VOLUME_STEP = 0.05;  // one press of Up or Down is 5%
   const SETTLE_MS = 3000;    // correct player resets this long after a video starts
-  const INPUT_MS = 1000;     // a play this soon after real input is the user's choice
 
   // A GIF shipped as a video: the transcoded file keeps the original name, so
   // the path still ends in .gif (Reddit's proxy serves
@@ -187,9 +186,17 @@
   // Some sites (Instagram, for one) resume the in-view video when the tab
   // becomes visible again. A video paused with the keys stays paused unless the
   // user starts it again.
-  const pausedByUs = new WeakSet();
-  const strikes = new WeakMap();
-  let lastInput = 0;
+  //
+  // "The user started it" is judged by gestures, not by a stopwatch: a play
+  // attempt is the user's if any click or key press happened after the pause we
+  // made. A player can take seconds between the click and its play() call, so a
+  // time window wrongly re-paused those - the video sat still until the player
+  // retried - while the gesture order is exactly what the user did.
+  // There is no attempt limit: a site that keeps retrying is simply kept
+  // paused, which is what the user asked for. The mark cannot strand a video,
+  // because any gesture clears it, as do our own Space and a new source.
+  const pausedAt = new WeakMap(); // video -> gesture count when we paused it
+  let gestureSeq = 0;
 
   // A modifier pressed on its own is not input. Shift, Ctrl and the like do
   // nothing by themselves, and counting them as "the user just did something"
@@ -197,41 +204,34 @@
   // choice, so a paused clip started playing again a moment later.
   const MODIFIER_ONLY = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock|NumLock|ScrollLock|Fn)$/;
 
-  // Registered before the key handler below, which resets it for keys we handle.
+  // Registered before the key handler below.
   for (const t of ['keydown', 'pointerdown', 'touchstart']) {
     window.addEventListener(t, (e) => {
       if (t === 'keydown' && MODIFIER_ONLY.test(e.key)) return;
-      lastInput = Date.now();
+      gestureSeq += 1;
     }, { capture: true, passive: true });
   }
 
   function hold(v) {
-    pausedByUs.add(v);
-    strikes.delete(v);
-    lastInput = 0; // our own key press is not a request to play
+    pausedAt.set(v, gestureSeq);
   }
 
   const onPlayAttempt = (e) => {
     const v = e.target;
-    if (!(v instanceof HTMLVideoElement) || !pausedByUs.has(v)) return;
-    const n = (strikes.get(v) || 0) + 1;
-    // A play shortly after a real click or key press is the user's choice. Give
-    // up after many blocks so a site that keeps retrying can't make us fight it
-    // forever.
-    if (Date.now() - lastInput < INPUT_MS || n > 20) {
-      pausedByUs.delete(v);
+    if (!(v instanceof HTMLVideoElement) || !pausedAt.has(v)) return;
+    if (gestureSeq !== pausedAt.get(v)) {   // the user acted: it is theirs now
+      pausedAt.delete(v);
       return;
     }
-    strikes.set(v, n);
     v.pause();
   };
 
   // A new source means a new video (some sites reuse one element for every reel).
   const onNewMedia = (e) => {
-    if (e.target instanceof HTMLVideoElement) pausedByUs.delete(e.target);
+    if (e.target instanceof HTMLVideoElement) pausedAt.delete(e.target);
   };
 
-  for (const t of ['play', 'playing']) document.addEventListener(t, onPlayAttempt, true);
+  document.addEventListener('play', onPlayAttempt, true);
   for (const t of ['loadstart', 'emptied']) document.addEventListener(t, onNewMedia, true);
 
   // --- overlay -------------------------------------------------------------
@@ -718,7 +718,7 @@
       case 'P':
         if (ctrl || e.repeat) return false;
         if (v.paused) {
-          pausedByUs.delete(v);
+          pausedAt.delete(v);
           v.play().catch(() => {});
         } else {
           v.pause();

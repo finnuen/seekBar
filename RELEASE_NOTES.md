@@ -1,5 +1,13 @@
 # Release notes
 
+## v1.6
+
+- **A play you asked for is no longer paused again**
+  seekBar keeps a clip paused when a site tries to resume it on its own. It judged "the user started this" by a one-second stopwatch, so a player that took longer than that between your click and its own `play()` call got paused again: the video sat still for a moment and then started on its own. It now goes by gesture order instead — any click or key press after the pause means the play is yours, however late the player calls it.
+
+- **A paused clip stays paused**
+  The old code gave up after twenty blocked attempts, so a site that kept retrying could start a clip you had paused. There is no attempt limit now, and only the `play` event counts, so one retry is one attempt. A new video in the same element, your own `Space`, or any click releases the hold.
+
 ## v1.5
 
 - **A frame step pauses the clip**

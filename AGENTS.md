@@ -28,7 +28,7 @@ seekBar works on **every website**, not a fixed list, and is built to reach vide
 | `extension/popup.js` | Speed slider/reset, color picker, site lists |
 | `extension/icons/` | 16, 32, 48, 128 px PNGs, drawn by `tools/make-icon.ps1` |
 | `tools/make-icon.ps1` | Builds the icons from geometry (wifiForce tile: blue gradient, white mark) |
-| `tools/build.ps1` | Builds `build/seekBar_v<version>.zip` |
+| `tools/build.ps1` | Builds `build/seekBar_v<version>.zip`, and mirrors `extension/` into `build/seekBar/` for Load unpacked |
 | `docs/` | Screenshots the README references by relative path, never by a `user-attachments` URL |
 | `README.md`, `RELEASE_NOTES.md` | User-facing docs |
 
@@ -134,10 +134,11 @@ All three skip a clip whose kind is switched off: `controllable()` returns `cont
 
 ### Paused stays paused
 
-- `pausedByUs` marks videos paused with Space/P; `onPlayAttempt` re-pauses a marked video unless real input (`keydown`, `pointerdown`, `touchstart`) happened within `INPUT_MS` (1 s), or 20 blocks have already happened.
-- `hold()` resets `lastInput`, because our own key press is not a request to play.
-- A **modifier on its own is not real input**: `MODIFIER_ONLY` (Shift, Control, Alt, AltGraph, Meta, locks) is filtered out of the `lastInput` clock. Counting it released a paused clip — press Space to pause, tap Shift, and the site's resume was treated as the user's choice, so the clip played again a second later and pause looked broken.
-- The mark is cleared by resuming with Space/P, by real input before a play, or by `loadstart`/`emptied` (new source, reused element).
+- `pausedAt` marks videos paused with Space/P (or a frame step); `onPlayAttempt` re-pauses a marked video unless a gesture (`keydown`, `pointerdown`, `touchstart`) happened after our pause. There is no attempt limit.
+- The test is gesture **order** (`gestureSeq`), not time: a player can take seconds between the click and its `play()` call, so a stopwatch window wrongly re-paused a play the user asked for - the video sat still until the player retried. A mark also cannot strand a video: our own Space clears it, as does `loadstart`/`emptied`.
+- A **modifier on its own is not a gesture**: `MODIFIER_ONLY` (Shift, Control, Alt, AltGraph, Meta, locks) is filtered out. Counting it released a paused clip - press Space to pause, tap Shift, and the site's resume was treated as the user's choice, so the clip played again a second later and pause looked broken.
+- Only the `play` event is observed (not `playing`), because both fire for one attempt.
+- The mark is cleared by resuming with Space/P, by a gesture after our pause, or by `loadstart`/`emptied` (new source, reused element).
 
 ## Keeping things in sync
 
